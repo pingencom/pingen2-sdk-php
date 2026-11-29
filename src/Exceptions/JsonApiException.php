@@ -25,7 +25,10 @@ class JsonApiException extends RequestException
     {
         parent::__construct($response);
 
-        $this->body = new ExceptionBody($response->json());
+        // The body may not be json, e.g. the html page of a load balancer
+        $this->body = new ExceptionBody([
+            'errors' => $response->json('errors', []),
+        ]);
     }
 
     /**
