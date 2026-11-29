@@ -158,19 +158,21 @@ class Pingen extends AbstractProvider
      */
     protected function checkResponse(ResponseInterface $response, $data): void
     {
+        $reason = $data['error'] ?? sprintf('HTTP %d', $response->getStatusCode());
+
         if ($response->getStatusCode() === Response::HTTP_BAD_REQUEST) {
             throw new IdentityProviderException(
-                sprintf('Bad request (%s)', $response->getBody()),
+                sprintf('Bad request (%s)', $reason),
                 $response->getStatusCode(),
-                $response->getBody()->getContents()
+                (string) $response->getBody()
             );
         }
 
         if ($response->getStatusCode() !== Response::HTTP_OK) {
             throw new IdentityProviderException(
-                sprintf('Unknown error (%s)', $response->getBody()),
+                sprintf('Unknown error (%s)', $reason),
                 $response->getStatusCode(),
-                $response->getBody()->getContents()
+                (string) $response->getBody()
             );
         }
     }

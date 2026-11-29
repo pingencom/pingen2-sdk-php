@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Provider;
 
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use GuzzleHttp\Psr7\Stream;
 use Illuminate\Http\Response;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Token\AccessToken;
 use Mockery as m;
 use Pingen\Provider\Pingen;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProviderTest extends TestCase
@@ -127,6 +132,63 @@ class ProviderTest extends TestCase
         } catch (IdentityProviderException $e) {
             $this->assertEquals(Response::HTTP_TOO_MANY_REQUESTS, $e->getCode());
         }
+    }
+
+    /**
+     * @return array<string, array{int, string, string, string}>
+     * @codeCoverageIgnore
+     */
+    public static function failingTokenResponses(): array
+    {
+        return [
+            'html page' => [
+                Response::HTTP_SERVICE_UNAVAILABLE,
+                'text/html',
+                '<html><body>Service Unavailable</body></html>',
+                'Unknown error (HTTP 503)',
+            ],
+            'empty body' => [Response::HTTP_BAD_GATEWAY, 'text/html', '', 'Unknown error (HTTP 502)'],
+            'oauth error' => [
+                Response::HTTP_UNAUTHORIZED,
+                'application/json',
+                '{"error": "invalid_client"}',
+                'Unknown error (invalid_client)',
+            ],
+            'oauth error of a bad request' => [
+                Response::HTTP_BAD_REQUEST,
+                'application/json',
+                '{"error": "invalid_grant"}',
+                'Bad request (invalid_grant)',
+            ],
+        ];
+    }
+
+    #[DataProvider('failingTokenResponses')]
+    public function testClientCredentialsAccessTokenFailure(
+        int $status,
+        string $contentType,
+        string $body,
+        string $expectedMessage
+    ): void {
+        $this->provider->setHttpClient(new Client([
+            'handler' => HandlerStack::create(new MockHandler([
+                new Psr7Response($status, [
+                    'Content-Type' => $contentType,
+                ], $body),
+            ])),
+        ]));
+
+        $exception = null;
+
+        try {
+            $this->provider->getAccessToken('client_credentials');
+        } catch (IdentityProviderException $exception) {
+        }
+
+        $this->assertNotNull($exception, 'Expected an IdentityProviderException.');
+        $this->assertSame($status, $exception->getCode());
+        $this->assertSame($expectedMessage, $exception->getMessage());
+        $this->assertSame($body, $exception->getResponseBody());
     }
 
     public function testGetAccessTokenFromImplicitResponseFragment(): void

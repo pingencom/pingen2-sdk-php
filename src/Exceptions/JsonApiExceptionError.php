@@ -18,5 +18,5 @@ class JsonApiExceptionError extends DataTransferObject
 
     public ?string $details;
 
-    public JsonApiExceptionErrorSource $source;
+    public ?JsonApiExceptionErrorSource $source;
 }
