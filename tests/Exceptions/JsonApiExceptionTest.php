@@ -34,6 +34,19 @@ class JsonApiExceptionTest extends EndpointTestBase
         $this->assertSame([], $exception->getBody()->errors);
     }
 
+    public function testErrorWithoutSource(): void
+    {
+        $exception = $this->requestFailingWith(
+            '{"errors": [{"code": "internal_error", "title": "Internal error"}]}',
+            Response::HTTP_INTERNAL_SERVER_ERROR
+        );
+
+        $this->assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getCode());
+        $this->assertCount(1, $exception->getBody()->errors);
+        $this->assertSame('internal_error', $exception->getBody()->errors[0]->code);
+        $this->assertNull($exception->getBody()->errors[0]->source);
+    }
+
     private function requestFailingWith(string $body, int $status): JsonApiException
     {
         $endpoint = new OrganisationsEndpoint($this->getAccessToken());
